@@ -198,50 +198,6 @@
       z-index: 1;
     }
     .result-pts { font-size: 80px; font-weight: 500; color: var(--white); line-height: 1; margin-bottom: 16px; }
-    .nc-badge {
-      display: none;
-      margin-top: -8px;
-      margin-bottom: 8px;
-      padding: 4px 12px;
-      background: rgba(255,255,255,0.12);
-      border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 100px;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--white60);
-      cursor: pointer;
-      font-family: inherit;
-    }
-    .nc-badge:hover { background: rgba(255,255,255,0.18); }
-    #nc-toast {
-      position: fixed;
-      top: -120px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: calc(100% - 40px);
-      max-width: 400px;
-      background: rgba(255,255,255,0.15);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.25);
-      border-radius: 16px;
-      padding: 14px 16px;
-      z-index: 999;
-      transition: top 0.35s cubic-bezier(0.34,1.56,0.64,1);
-      pointer-events: none;
-    }
-    #nc-toast.show { top: 20px; }
-    #nc-toast .toast-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--white);
-      margin-bottom: 4px;
-    }
-    #nc-toast .toast-body {
-      font-size: 13px;
-      color: var(--white60);
-      line-height: 1.5;
-    }
     .result-pts-sub { display: none; }
     .result-title { font-size: 24px; font-weight: 500; color: var(--white); margin-bottom: 4px; }
     .result-desc { font-size: 14px; color: var(--white60); line-height: 1.6; }
@@ -523,10 +479,6 @@
     </div>
   </div>
 
-  <div id="nc-toast">
-    <p class="toast-title">Non classificato?</p>
-    <p class="toast-body">Dopo 2 tentativi puoi continuare a giocare, ma il tuo punteggio non sarà salvato. Buon divertimento!</p>
-  </div>
   <div id="result-view">
     <button class="lb-floating-btn" onclick="showLeaderboard()">🏆&nbsp; Classifica</button>
     <div class="result-emoji-container">
@@ -536,7 +488,6 @@
     </div>
     <div class="result-content">
       <div class="result-pts" id="r-pts"></div>
-      <button class="nc-badge" id="nc-badge" onclick="showNcToast()">Non classificato</button>
       <p class="result-pts-sub" id="r-sub"></p>
       <p class="result-title" id="r-title"></p>
       <p class="result-desc" id="r-desc"></p>
@@ -674,7 +625,6 @@
     let playerName = '';
     let startTime = null;
     let lastEntryName = '', lastEntryScore = 0, lastEntryTime = 0;
-    let isOverLimit = false;
 
     function startQuiz() {
       document.getElementById('cover-view').style.display = 'none';
@@ -682,21 +632,10 @@
       setTimeout(function() { document.getElementById('name-input').focus(); }, 100);
     }
 
-    const ATTEMPTS_KEY = 'icebreaker-attempts';
-    const MAX_ATTEMPTS = 2;
-
-    function getAttempts() {
-      try { return parseInt(localStorage.getItem(ATTEMPTS_KEY) || '0', 10); } catch { return 0; }
-    }
-    function incrementAttempts() {
-      try { localStorage.setItem(ATTEMPTS_KEY, getAttempts() + 1); } catch {}
-    }
-
     function beginQuiz() {
       const input = document.getElementById('name-input');
       const name = input.value.trim();
       if (!name) { input.focus(); return; }
-      isOverLimit = getAttempts() >= MAX_ATTEMPTS;
       playerName = name;
       startTime = Date.now();
       document.getElementById('name-view').style.display = 'none';
@@ -756,12 +695,8 @@
       document.getElementById('r-sub').textContent = score === 1 ? '1 risposta corretta' : score + ' risposte corrette';
       document.getElementById('r-title').textContent = r.title;
       document.getElementById('r-desc').textContent = r.desc;
-      document.getElementById('nc-badge').style.display = isOverLimit ? 'inline-block' : 'none';
-      if (!isOverLimit) {
-        incrementAttempts();
-        lastEntryName = playerName; lastEntryScore = score; lastEntryTime = elapsed;
-        db.ref(SCORES_PATH).push({ name: playerName, score: score, time: elapsed });
-      }
+      lastEntryName = playerName; lastEntryScore = score; lastEntryTime = elapsed;
+      db.ref(SCORES_PATH).push({ name: playerName, score: score, time: elapsed });
     }
 
     function restart() {
@@ -775,14 +710,6 @@
       document.getElementById('result-view').style.display = 'none';
       document.getElementById('leaderboard-view').style.display = 'flex';
       loadLeaderboard();
-    }
-
-    let ncToastTimer = null;
-    function showNcToast() {
-      const toast = document.getElementById('nc-toast');
-      toast.classList.add('show');
-      clearTimeout(ncToastTimer);
-      ncToastTimer = setTimeout(() => toast.classList.remove('show'), 5500);
     }
 
     function backFromLeaderboard() {
