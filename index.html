@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Icebreaker</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%23080259'/></svg>">
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080259;
+      --bg-hover: #060247;
+      --surface: #1A1566;
+      --white: #FFFFFF;
+      --white60: rgba(255,255,255,0.6);
+      --white20: rgba(255,255,255,0.2);
+      --white10: rgba(255,255,255,0.1);
+      --green: #3DD68C;
+      --red: #FF6B6B;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 0;
+    }
+
+    /* ── Header ── */
+    .q-header {
+      padding: 24px 20px 16px;
+      flex-shrink: 0;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .progress-meta span {
+      font-size: 12px;
+      color: var(--white60);
+    }
+    .bar-track {
+      height: 3px;
+      background: var(--white10);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--white);
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    /* ── Question body ── */
+    .q-body {
+      flex: 1;
+      padding: 32px 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .q-number {
+      font-size: 12px;
+      color: var(--white60);
+      margin-bottom: 6px;
+    }
+    .q-text {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--white);
+      line-height: 1.5;
+    }
+
+    /* ── Answers ── */
+    .answers {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ans-btn {
+      width: 100%;
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 2px solid transparent;
+      background: var(--surface);
+      font-size: 15px;
+      color: var(--white);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      line-height: 1.4;
+      transition: background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ans-btn:hover:not(:disabled) { background: var(--bg-hover); }
+    .ans-btn:active:not(:disabled) { background: var(--bg-hover); }
+    .ans-btn:disabled { cursor: default; }
+    .ans-btn.selected { border: 2px solid var(--white); background: var(--surface); }
+
+    .ans-btn.result-correct { border-color: var(--green); background: rgba(61,214,140,0.12); }
+    .ans-btn.result-correct .letter-circle { background: var(--green); color: #080259; border-color: var(--green); }
+    .ans-btn.result-wrong { border-color: var(--red); background: rgba(255,107,107,0.10); }
+    .ans-btn.result-wrong .letter-circle { background: var(--red); color: #fff; border-color: var(--red); }
+
+    .letter-circle {
+      min-width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1.5px solid var(--white20);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--white60);
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .ans-btn.selected .letter-circle { border-color: var(--white); color: var(--white); }
+
+    /* ── Next button ── */
+    .next-btn {
+      margin-top: auto;
+      width: 100%;
+      padding: 16px;
+      background: var(--white);
+      color: var(--bg);
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      display: none;
+      transition: opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .next-btn:hover { opacity: 0.88; }
+    .next-btn:active { opacity: 0.75; }
+
+    /* ── Result screen ── */
+    #result-view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 20px 220px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #1104BF 0%, #080259 38%);
+    }
+    .result-emoji-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      position: relative;
+      z-index: 1;
+    }
+    .result-emoji-frame {
+      width: 176px;
+      height: 176px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .result-icon { font-size: 96px; line-height: 1; }
+    .result-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 0 16px;
+      position: relative;
+      z-index: 1;
+    }
+    .result-pts { font-size: 80px; font-weight: 500; color: var(--white); line-height: 1; margin-bottom: 16px; }
+    .nc-badge {
+      display: none;
+      margin-top: -8px;
+      margin-bottom: 8px;
+      padding: 4px 12px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 100px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--white60);
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .nc-badge:hover { background: rgba(255,255,255,0.18); }
+    #nc-toast {
+      position: fixed;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 40px);
+      max-width: 400px;
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 16px;
+      padding: 14px 16px;
+      z-index: 999;
+      transition: top 0.35s cubic-bezier(0.34,1.56,0.64,1);
+      pointer-events: none;
+    }
+    #nc-toast.show { top: 20px; }
+    #nc-toast .toast-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--white);
+      margin-bottom: 4px;
+    }
+    #nc-toast .toast-body {
+      font-size: 13px;
+      color: var(--white60);
+      line-height: 1.5;
+    }
+    .result-pts-sub { display: none; }
+    .result-title { font-size: 24px; font-weight: 500; color: var(--white); margin-bottom: 4px; }
+    .result-desc { font-size: 14px; color: var(--white60); line-height: 1.6; }
+    .result-actions {
+      position: absolute;
+      bottom: 24px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 1;
+    }
+    .restart-btn {
+      width: 100%;
+      padding: 16px;
+      background: var(--white);
+      color: var(--bg);
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .restart-btn:hover { opacity: 0.88; }
+    .restart-btn:active { opacity: 0.75; }
+    /* ── Quiz view wrapper ── */
+    #quiz-view {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    /* ── Cover screen ── */
+    #cover-view {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 32px 88px;
+      text-align: center;
+      gap: 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .cover-bottom {
+      position: absolute;
+      bottom: 24px;
+      left: 32px;
+      right: 32px;
+      z-index: 1;
+    }
+
+    /* halftone dot bg */
+    #cover-view::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.07) 1.5px, transparent 1.5px);
+      background-size: 22px 22px;
+      pointer-events: none;
+    }
+
+    .cover-bg-icon {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      height: 105vh;
+      width: auto;
+      opacity: 0.7;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .cover-spacer { flex: 1; position: relative; z-index: 1; }
+    .cover-title {
+      font-family: 'Bangers', cursive;
+      font-size: 112px;
+      font-weight: 400;
+      line-height: 0.85;
+      letter-spacing: 3px;
+      color: var(--white);
+      -webkit-text-stroke: 2px rgba(0,0,0,0.35);
+      paint-order: stroke fill;
+      text-shadow: 5px 5px 0 rgba(0,0,0,0.25);
+      margin-bottom: 24px;
+      position: relative;
+    }
+    .cover-title .pop {
+      color: var(--white);
+      -webkit-text-stroke: 2px rgba(0,0,0,0.4);
+      display: inline-block;
+      transform: rotate(-2deg);
+    }
+    .cover-badge {
+      font-size: 18px;
+      color: var(--white60);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 100px;
+      padding: 4px 20px;
+      margin-bottom: 24px;
+      position: relative;
+    }
+    .cover-cta {
+      width: 100%;
+      padding: 16px;
+      background: var(--white);
+      color: var(--bg);
+      border: none;
+      border-radius: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
+      position: relative;
+    }
+    .cover-cta:hover { opacity: 0.9; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 rgba(0,0,0,0.3); }
+    .cover-cta:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 rgba(0,0,0,0.3); }
+
+    /* ── Name screen ── */
+    #name-view {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    .name-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 32px 0;
+      text-align: center;
+      gap: 8px;
+    }
+    .name-title {
+      font-size: 22px; font-weight: 600; color: var(--white);
+    }
+    .name-subtitle {
+      font-size: 14px; color: var(--white60); margin-bottom: 16px;
+    }
+    .name-input {
+      width: 100%; padding: 16px;
+      background: var(--surface);
+      border: 2px solid transparent;
+      border-radius: 14px;
+      font-size: 16px; color: var(--white);
+      font-family: inherit;
+      outline: none;
+      -webkit-appearance: none;
+      transition: border-color 0.15s;
+    }
+    .name-input::placeholder { color: var(--white60); }
+    .name-input:focus { border-color: var(--white); }
+
+    /* ── Leaderboard screen ── */
+    #leaderboard-view {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+    }
+    .lb-header {
+      padding: 24px 20px 16px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .lb-back {
+      background: var(--white10); border: 1px solid var(--white20);
+      border-radius: 50%; width: 36px; height: 36px;
+      color: var(--white); font-size: 16px; cursor: pointer;
+      padding: 0; -webkit-tap-highlight-color: transparent;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .lb-back:hover { background: var(--white20); }
+    .lb-header-title {
+      font-size: 20px; font-weight: 600; color: var(--white);
+    }
+    .lb-list {
+      flex: 1; overflow-y: auto;
+      padding: 8px 20px 32px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .lb-row {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface);
+      border-radius: 14px; padding: 14px 16px;
+    }
+    .lb-rank {
+      font-size: 20px; min-width: 28px; text-align: center;
+    }
+    .lb-rank-num {
+      font-size: 13px; font-weight: 600; color: var(--white60);
+    }
+    .lb-name {
+      flex: 1; font-size: 15px; font-weight: 500; color: var(--white);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .lb-score {
+      font-size: 15px; font-weight: 600; color: var(--white);
+    }
+    .lb-time {
+      font-size: 13px; color: var(--white60); min-width: 40px; text-align: right;
+    }
+    .lb-loading {
+      text-align: center; color: var(--white60); padding: 48px 0;
+      font-size: 15px;
+    }
+    .lb-row-highlight {
+      border: 2px solid var(--white);
+      background: rgba(255,255,255,0.1);
+    }
+    .lb-floating-btn {
+      position: absolute; top: 16px; right: 20px;
+      background: transparent; border: 1px solid var(--white20);
+      border-radius: 100px; padding: 8px 14px;
+      font-size: 13px; font-weight: 500; color: var(--white);
+      font-family: inherit; cursor: pointer; z-index: 2;
+      display: flex; align-items: center; gap: 16px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .lb-floating-btn:hover { background: var(--white20); }
+  </style>
+</head>
+<body>
+
+  <div id="cover-view">
+    <svg class="cover-bg-icon" viewBox="0 0 556 1006" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M70.7663 659.595C70.7663 611.528 77.4424 568.801 90.7945 531.415C105.037 493.139 122.84 459.313 144.203 429.939C165.566 400.564 187.375 375.195 209.629 353.832C243.454 320.896 274.609 291.967 303.094 267.043C331.578 242.119 345.82 219.865 345.82 200.282C345.82 194.941 342.26 187.82 335.139 178.919C328.017 169.127 316.891 164.231 301.758 164.231C285.736 164.231 265.262 170.907 240.338 184.259C215.414 197.612 189.6 214.524 162.896 234.998C136.192 254.581 111.268 275.054 88.1241 296.417L17.3578 132.186C62.7551 91.2396 113.938 59.1944 170.907 36.0508C227.876 12.0169 285.736 0 344.485 0C380.981 0 415.251 5.34084 447.297 16.0225C479.342 26.7042 505.156 44.5071 524.739 69.4311C545.212 94.3551 555.449 128.18 555.449 170.907C555.449 232.327 540.762 283.51 511.387 324.457C482.902 364.513 449.522 398.784 411.246 427.268C371.189 456.643 333.358 488.243 297.753 522.068C263.037 555.894 239.893 596.395 228.322 643.573L70.7663 659.595ZM104.147 1005.42C68.541 1005.42 42.2818 994.734 25.3691 973.371C8.45636 951.117 0 924.858 0 894.593C0 871.449 5.78593 848.751 17.3578 826.497C28.9296 804.244 45.8423 785.551 68.0959 770.418C90.3494 755.286 117.499 747.72 149.544 747.72C198.502 747.72 234.107 758.401 256.361 779.765C279.505 801.128 291.077 825.607 291.077 853.201C291.077 878.125 283.51 902.604 268.378 926.638C254.136 949.782 232.772 968.475 204.288 982.717C176.693 997.85 143.313 1005.42 104.147 1005.42Z" fill="#1F1981"/>
+    </svg>
+    <span class="cover-badge">Icebreaker</span>
+    <h1 class="cover-title">Ma che<br><span class="pop">ne so</span></h1>
+    <div class="cover-bottom">
+      <button class="cover-cta" onclick="startQuiz()">Inizia →</button>
+    </div>
+  </div>
+
+  <div id="name-view">
+    <div class="name-body">
+      <p class="name-title">Come ti chiami?</p>
+      <p class="name-subtitle">Sarà il modo in cui ti contatteremo, lascia un nome o un account social reale!</p>
+      <input class="name-input" id="name-input" type="text" placeholder="Il tuo nome" maxlength="30" autocomplete="off">
+    </div>
+    <div class="cover-bottom">
+      <button class="cover-cta" onclick="beginQuiz()">Inizia il quiz →</button>
+    </div>
+  </div>
+
+  <div id="quiz-view" style="display:none">
+    <div class="q-header">
+      <div class="progress-meta">
+        <span id="prog-label">1 di 5</span>
+        <span id="prog-pct">20%</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="bar" style="width: 20%"></div>
+      </div>
+    </div>
+    <div class="q-body">
+      <div>
+<p class="q-text" id="q-text"></p>
+      </div>
+      <div class="answers" id="answers"></div>
+      <button class="next-btn" id="next-btn">Continua →</button>
+    </div>
+  </div>
+
+  <div id="nc-toast">
+    <p class="toast-title">Non classificato?</p>
+    <p class="toast-body">Dopo 2 tentativi puoi continuare a giocare, ma il tuo punteggio non sarà salvato. Buon divertimento!</p>
+  </div>
+  <div id="result-view">
+    <button class="lb-floating-btn" onclick="showLeaderboard()">🏆&nbsp; Classifica</button>
+    <div class="result-emoji-container">
+      <div class="result-emoji-frame">
+        <div class="result-icon" id="r-icon"></div>
+      </div>
+    </div>
+    <div class="result-content">
+      <div class="result-pts" id="r-pts"></div>
+      <button class="nc-badge" id="nc-badge" onclick="showNcToast()">Non classificato</button>
+      <p class="result-pts-sub" id="r-sub"></p>
+      <p class="result-title" id="r-title"></p>
+      <p class="result-desc" id="r-desc"></p>
+    </div>
+    <div class="result-actions">
+      <button class="restart-btn" onclick="restart()">Riprova</button>
+    </div>
+  </div>
+
+  <div id="leaderboard-view">
+    <div class="lb-header">
+      <button class="lb-back" onclick="backFromLeaderboard()"><svg width="16" height="14" viewBox="0 0 18 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.6996 14.75L0.780475 7.75L7.6996 0.75M16.75 7.78083H0.75" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="lb-header-title">Classifica</span>
+    </div>
+    <div class="lb-list" id="lb-list">
+      <p class="lb-loading">Caricamento...</p>
+    </div>
+  </div>
+
+  <script>
+    // Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyCGppwZBomPEwI62Y8RApVM2_HhC1G5fJI",
+      authDomain: "quiz-note-legali.firebaseapp.com",
+      databaseURL: "https://quiz-note-legali-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "quiz-note-legali",
+      storageBucket: "quiz-note-legali.firebasestorage.app",
+      messagingSenderId: "938032193097",
+      appId: "1:938032193097:web:3d611c9fe7ec72dc6be998"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const SCORES_PATH = 'scores_icebreaker';
+
+    const Qs = [
+      {
+        text: "Quanti designer ci sono nella nostra service line?",
+        answers: ["24", "28", "29", "30"],
+        correct: 0
+      },
+      {
+        text: "Quali sono le business unit di Tinexta?",
+        answers: [
+          "Digital Trust, Cybersecurity, Business Innovation",
+          "Digital Innovation, Visura, Cyber, ESG",
+          "Digital Innovation, Cyber Security, Business trust",
+          "Salumi, formaggi, vino naturale"
+        ],
+        correct: 0
+      },
+      {
+        text: "Completa la vision di Tinexta: “Siamo orientati al futuro. Intendiamo contribuire alla crescita digitale del Paese...”",
+        answers: [
+          "…sviluppando prodotti e servizi innovativi",
+          "…attraverso l'unione di diverse realtà",
+          "…grazie alla professionalità e alla precisione",
+          "…dove per Paese intendiamo Pecetto"
+        ],
+        correct: 0
+      },
+      {
+        text: "Il PO ti dice che ieri hanno fatto rollback a orari improbabili perché qualcuno ha mergiato col main prima della PR",
+        answers: [
+          "Che un dev ha saltato dei passaggi di workflow",
+          "Che del codice sviluppato è finito in prod. anziché in collaudo",
+          "Che qualcuno ha cancellato la sua copia del codice",
+          "Che il PO ha pochi amici, perché me lo sta raccontando"
+        ],
+        correct: 0
+      },
+      {
+        text: "Quanti metri ci sono dall'ufficio al ping pong sotto il grattacielo?",
+        answers: ["950m", "800m", "750m", "4km"],
+        correct: 0
+      },
+      {
+        text: "Qual è la differenza tra Fable e Mylos, i due modelli di Claude?",
+        answers: [
+          "Mylos è una piccola location per matrimoni a Reggio Calabria",
+          "Mylos ha qualche restrizione in meno",
+          "Mylos ha più capacità di calcolo",
+          "Mylos è pensato per fare ricerca"
+        ],
+        correct: 0
+      },
+      {
+        text: "Che cosa fa Forvalue",
+        answers: [
+          "Digitalizzazione dei processi, finanza agevolata e noleggi",
+          "Consulenza legale per merge & acquisitions",
+          "Revisione dei conti",
+          "Piccole bombole d'ossigeno per pesci in cerca di un brivido"
+        ],
+        correct: 0
+      },
+      {
+        text: "Come si chiama il fondatore di Anthropic?",
+        answers: ["Dario Amodei", "Sam Altman", "Greg Joswiak", "Mike Wazowski"],
+        correct: 0
+      },
+      {
+        text: "Qual è la context window dei modelli di Claude?",
+        answers: [
+          "Tutti 1M tranne Haiku, che ne ha 200k",
+          "Fable 1M, Opus 750k, Sonnet 500k, Haiku 200K",
+          "Fable 10M, Opus 1M, Sonnet 1M, Haiku 200k",
+          "Ma cosa me ne frega a me della contest widow"
+        ],
+        correct: 0
+      },
+      {
+        text: "Anthropic è nato da:",
+        answers: [
+          "Ex ricercatori di OpenAI che volevano concentrarsi sulla sicurezza",
+          "Due ricercatori dell'università di Stanford che volevano concentrarsi sull'accessibilità",
+          "Un imprenditore che puntava tutto sul metaverso",
+          "La fusione di due piccole nane rosse"
+        ],
+        correct: 0
+      }
+    ];
+
+    const Results = [
+      { min: 0, max: 3, icon: "😅", title: "Congratulazioni", desc: "Potrebbe essere andata male o potresti essere una pippa a fare i quiz, non lo sapremo mai, ma io ho delle opinioni" },
+      { min: 4, max: 6, icon: "🤔", title: "Meh", desc: "Benino dai. Poteva essere molto peggio, però ecco magari al bar evitiamo il discorso quiz." },
+      { min: 7, max: 9, icon: "👌", title: "BEH", desc: "Qua si vola ragazzi, solo risultati di un certo tipo per persone di un certo tipo. Certo, non è 10 ma come diceva mia nonna \"eeeeee aaaaaaaaaaaaaaaa\"" },
+      { min: 10, max: 10, icon: "🏆", title: "Si vabbè", desc: "Pure troppo. Come la sapevi quella sui bar, hai controllato su maps? Indagheremo. Nel frattempo complimenti, hai rotto il ghiaccio" }
+    ];
+
+    function getResult(score) {
+      return Results.find(r => score >= r.min && score <= r.max) || Results[Results.length - 1];
+    }
+
+    let cur = 0, score = 0, selected = null;
+    let playerName = '';
+    let startTime = null;
+    let lastEntryName = '', lastEntryScore = 0, lastEntryTime = 0;
+    let isOverLimit = false;
+
+    function startQuiz() {
+      document.getElementById('cover-view').style.display = 'none';
+      document.getElementById('name-view').style.display = 'flex';
+      setTimeout(function() { document.getElementById('name-input').focus(); }, 100);
+    }
+
+    const ATTEMPTS_KEY = 'icebreaker-attempts';
+    const MAX_ATTEMPTS = 2;
+
+    function getAttempts() {
+      try { return parseInt(localStorage.getItem(ATTEMPTS_KEY) || '0', 10); } catch { return 0; }
+    }
+    function incrementAttempts() {
+      try { localStorage.setItem(ATTEMPTS_KEY, getAttempts() + 1); } catch {}
+    }
+
+    function beginQuiz() {
+      const input = document.getElementById('name-input');
+      const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      isOverLimit = getAttempts() >= MAX_ATTEMPTS;
+      playerName = name;
+      startTime = Date.now();
+      document.getElementById('name-view').style.display = 'none';
+      document.getElementById('quiz-view').style.display = 'flex';
+      render();
+    }
+
+    document.getElementById('name-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') beginQuiz();
+    });
+
+    function render() {
+      const q = Qs[cur];
+      const pct = Math.round((cur + 1) / Qs.length * 100);
+      document.getElementById('prog-label').textContent = (cur + 1) + ' di ' + Qs.length;
+      document.getElementById('prog-pct').textContent = pct + '%';
+      document.getElementById('bar').style.width = pct + '%';
+      document.getElementById('q-text').textContent = q.text;
+      document.getElementById('next-btn').style.display = 'none';
+      selected = null;
+
+      const container = document.getElementById('answers');
+      container.innerHTML = '';
+      ['A', 'B', 'C', 'D'].forEach((l, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'ans-btn';
+        btn.innerHTML = '<span class="letter-circle">' + l + '</span><span>' + q.answers[i] + '</span>';
+        btn.onclick = () => pick(i);
+        container.appendChild(btn);
+      });
+    }
+
+    function pick(idx) {
+      selected = idx;
+      document.querySelectorAll('.ans-btn').forEach(b => b.classList.remove('selected'));
+      document.querySelectorAll('.ans-btn')[idx].classList.add('selected');
+      const nb = document.getElementById('next-btn');
+      nb.style.display = 'block';
+      nb.textContent = cur < Qs.length - 1 ? 'Continua →' : 'Vedi il risultato →';
+    }
+
+    document.getElementById('next-btn').onclick = function () {
+      if (selected === Qs[cur].correct) score++;
+      cur++;
+      if (cur < Qs.length) render();
+      else showResult();
+    };
+
+    function showResult() {
+      const elapsed = Math.round((Date.now() - startTime) / 1000);
+      document.getElementById('quiz-view').style.display = 'none';
+      const rv = document.getElementById('result-view');
+      rv.style.display = 'flex';
+      const r = getResult(score);
+      document.getElementById('r-icon').textContent = r.icon;
+      document.getElementById('r-pts').textContent = score + '/10';
+      document.getElementById('r-sub').textContent = score === 1 ? '1 risposta corretta' : score + ' risposte corrette';
+      document.getElementById('r-title').textContent = r.title;
+      document.getElementById('r-desc').textContent = r.desc;
+      document.getElementById('nc-badge').style.display = isOverLimit ? 'inline-block' : 'none';
+      if (!isOverLimit) {
+        incrementAttempts();
+        lastEntryName = playerName; lastEntryScore = score; lastEntryTime = elapsed;
+        db.ref(SCORES_PATH).push({ name: playerName, score: score, time: elapsed });
+      }
+    }
+
+    function restart() {
+      cur = 0; score = 0; selected = null; playerName = ''; startTime = null;
+      document.getElementById('result-view').style.display = 'none';
+      document.getElementById('name-input').value = '';
+      document.getElementById('cover-view').style.display = 'flex';
+    }
+
+    function showLeaderboard() {
+      document.getElementById('result-view').style.display = 'none';
+      document.getElementById('leaderboard-view').style.display = 'flex';
+      loadLeaderboard();
+    }
+
+    let ncToastTimer = null;
+    function showNcToast() {
+      const toast = document.getElementById('nc-toast');
+      toast.classList.add('show');
+      clearTimeout(ncToastTimer);
+      ncToastTimer = setTimeout(() => toast.classList.remove('show'), 5500);
+    }
+
+    function backFromLeaderboard() {
+      document.getElementById('leaderboard-view').style.display = 'none';
+      document.getElementById('result-view').style.display = 'flex';
+    }
+
+    function loadLeaderboard() {
+      const list = document.getElementById('lb-list');
+      list.innerHTML = '<p class="lb-loading">Caricamento...</p>';
+      db.ref(SCORES_PATH).orderByChild('score').limitToLast(200).once('value', function(snapshot) {
+        const entries = [];
+        snapshot.forEach(function(child) { entries.push(child.val()); });
+        entries.sort(function(a, b) {
+          if (b.score !== a.score) return b.score - a.score;
+          return a.time - b.time;
+        });
+        const top = entries.slice(0, 30);
+        if (top.length === 0) {
+          list.innerHTML = '<p class="lb-loading">Nessun punteggio ancora. Sii il primo!</p>';
+          return;
+        }
+        const medals = ['🥇', '🥈', '🥉'];
+        list.innerHTML = '';
+        let highlighted = false;
+        top.forEach(function(entry, i) {
+          const row = document.createElement('div');
+          row.className = 'lb-row';
+          if (!highlighted && entry.name === lastEntryName && entry.score === lastEntryScore && entry.time === lastEntryTime) {
+            row.classList.add('lb-row-highlight');
+            highlighted = true;
+          }
+          const mins = Math.floor(entry.time / 60);
+          const secs = entry.time % 60;
+          const timeStr = mins > 0 ? mins + 'm ' + secs + 's' : secs + 's';
+          const rankEl = i < 3
+            ? '<span class="lb-rank">' + medals[i] + '</span>'
+            : '<span class="lb-rank lb-rank-num">' + (i + 1) + '</span>';
+          row.innerHTML = rankEl +
+            '<span class="lb-name">' + escapeHtml(entry.name) + '</span>' +
+            '<span class="lb-score">' + entry.score + '/10</span>' +
+            '<span class="lb-time">' + timeStr + '</span>';
+          list.appendChild(row);
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.appendChild(document.createTextNode(str));
+      return div.innerHTML;
+    }
+
+  </script>
+</body>
+</html>
